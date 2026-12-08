@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>最后一格 · O4 作品报告</title>
+<style>
+  @page { size:A4; margin:0; }
+  * { box-sizing:border-box; }
+  body { margin:0; color:#283228; font:11pt/1.6 "Microsoft YaHei","Noto Sans CJK SC",sans-serif; }
+  .page { width:210mm; min-height:297mm; padding:16mm 16mm 19mm; position:relative; break-after:page; background:#f8f6ec; }
+  .page:last-child { break-after:auto; }
+  .stamp { color:#3c553c; font-weight:700; letter-spacing:.12em; font-size:9pt; margin:0 0 5mm; }
+  h1,h2,h3,p { margin:0; }
+  h1 { font:700 39pt/1.2 "SimSun","Microsoft YaHei",serif; letter-spacing:.025em; }
+  h2 { font:700 26pt/1.3 "SimSun","Microsoft YaHei",serif; margin-bottom:5mm; }
+  h3 { font-size:12pt; margin:4mm 0 2mm; }
+  p { margin:2mm 0; }
+  .lead { color:#3c553c; font-size:13pt; font-weight:600; margin:3mm 0 5mm; }
+  .muted { color:#5a6252; font-size:9pt; }
+  .image { display:block; width:100%; border-radius:3mm; object-fit:cover; border:1px solid #d9d9c4; }
+  .hero { height:73mm; object-position:50% 30%; margin:5mm 0 6mm; }
+  .shot { width:145mm; height:65mm; object-fit:contain; object-position:center; background:#f4f2e6; margin:2mm auto 3mm; }
+  .short { height:57mm; }
+  table { width:100%; border-collapse:collapse; font-size:9.6pt; margin:3mm 0 4mm; }
+  td,th { padding:2.2mm 2.2mm; border-bottom:1px solid #dbdcc8; vertical-align:top; text-align:left; }
+  thead { background:#ebeede; }
+  tbody th { width:32mm; color:#3c553c; white-space:nowrap; }
+  .compact h3 { margin:3mm 0 1mm; font-size:11pt; }
+  .compact p { margin:1.2mm 0; }
+  .compact table { margin:2mm 0; }
+  .compact td,.compact th { padding:1.6mm 2mm; }
+  ul { margin:2mm 0 4mm; padding-left:5mm; }
+  .foot { position:absolute; inset:auto 16mm 9mm; border-top:1px solid #dbdcc8; padding-top:2mm; color:#5a6252; font-size:8.5pt; display:flex; justify-content:space-between; }
+  code { font-family:"Consolas","Microsoft YaHei",monospace; }
+  .code { background:#eee7da; border-radius:2mm; font-size:9pt; padding:3mm; overflow-wrap:anywhere; margin:2mm 0; }
+</style>
+<section class="page">
+  <p class="stamp">SHEIN AI 创新挑战赛 · O4 · 作品说明单</p>
+  <h1>最后一格</h1>
+  <p class="lead">让顾客在一次出行里发现装备的用途。</p>
+  <img class="image hero" src="__HERO__" alt="江边任务的起点">
+  <h3>01 队伍与赛题</h3>
+  <table>
+    <tbody>
+      <tr><th>队伍名称</th><td>一衣两场队</td></tr>
+      <tr><th>所选赛题</th><td>全球智能运营 · O4「一键小游戏」</td></tr>
+      <tr><th>成员人数</th><td>1 人（按个人参赛填写）</td></tr>
+      <tr><th>成员分工</th><td>队长确定选题、方向及模型接入，提出原型反馈并确认改造。代码、验证和材料由 AI 协作完成。</td></tr>
+    </tbody>
+  </table>
+  <h3>02 一句话概述</h3>
+  <p>玩家用四格行李空间应对风雨并带走相机。运营一句话生成活动，从商品目录选装备，发布前检查关卡是否有解。</p>
+  <h3>03 我们理解的业务问题</h3>
+  <p>商品图能展示外观，顾客还需要把功能和自己的场景联系起来。运营换活动商品时，要验证新商品能支撑原有任务，并管理站点、库存和已发权益。</p>
+  <h3>04 方法与技术路线</h3>
+  <p>装备容量与用途来自虚构目录。百炼抽取活动及出题需求，程序穷举装法并给出示例，确认后发布活动新版本。抽奖结果与统计在同一笔事务中提交。</p>
+  <div class="foot"><span>一衣两场队 · 作品说明单</span><span>1 / 4</span></div>
+</section>
+<section class="page compact">
+  <p class="stamp">作品说明单 · 关键结果与复现</p>
+  <h2>关键结果与复现</h2>
+  <h3>05 关键结果</h3>
+  <table>
+    <thead><tr><th>指标</th><th>基线或对照</th><th>本方案</th><th>复核材料</th></tr></thead>
+    <tbody>
+      <tr><td>库存与次数</td><td>64 线程，官方门槛</td><td>零超发，统计一致。P95 __STOCK_P95__ ms。</td><td>checker_report.json</td></tr>
+      <tr><td>关卡可解性</td><td>江边原始装备池有 3 种基本装法</td><td>撤风雨衣后剩 1 种。再撤折叠伞后，指出缺少避雨装备并禁止发布。</td><td>demo.mp4</td></tr>
+      <tr><td>概率偏差</td><td>官方严格阈值为 0.5 个百分点</td><td>10 万次有效抽奖，最大偏差 __AUDIT_DEV__ 个百分点。</td><td>audit_strict_report.json</td></tr>
+      <tr><td>进行中修改</td><td>M02 修改前 110 次参与</td><td>修改后仍为 110 次，去重用户及各档发放量一致。</td><td>stats_snapshots/</td></tr>
+      <tr><td>结构化抽取</td><td>同批原始回包 __BASELINE__ / 24</td><td>校验与规则处理后 __CORRECT__ / 24，14 条通过输出自检。</td><td>ai_log/、eval_outputs/</td></tr>
+    </tbody>
+  </table>
+  <p class="muted">字段对照抽查 8 条生成需求的站点、玩法与基础次数。原始回包 __VALID_RAW__ / 8 符合 JSON 对象格式，无法解析的字段计为未命中。</p>
+  <h3>06 如何复现</h3>
+  <p>Node.js 22.13 及以上。解压后进入 src 运行 <code>node server.mjs --test</code>。首页为本机 8000 端口，运营台位于 /ops。复跑环境与命令见 submission.json 和 src/README.md。</p>
+  <p>官方压测本次使用种子 __SEED__，标准概率场景完成 25,000 次有效抽奖，P95 __PROB_P95__ ms。云端模型联调需要网络与自备密钥。</p>
+  <h3>07 给评委的一页看点</h3>
+  <p>先把五格装备试着装进四格行李包，再试两条通关路线。运营现场撤换装备，检查是否还可通关。录像还覆盖修改次数后同一玩家的既有收据。</p>
+  <h3>08 局限与风险</h3>
+  <p>完成单机试玩与虚构库存发放。浏览器验证覆盖两种解法及山脊练习关。消费者的复玩意愿、商品用途记忆和真实购买转化需通过用户实验验证。</p>
+  <h3>09 AI 工具与来源声明</h3>
+  <p>Codex 协作开发，内置 ImageGen 生成虚构装备和旅途画面。百炼 qwen-flash 用于最终 14 条评测输入与运营录像。题集与压测工具来自官方 O4 题包。Undici 使用 MIT 许可。</p>
+  <div class="foot"><span>一衣两场队 · 作品说明单</span><span>2 / 4</span></div>
+</section>
+<section class="page">
+  <p class="stamp">玩法与运营</p>
+  <h2>四格里装下什么</h2>
+  <p>防风外套、折叠伞、相机共占五格。把外套穿在身上，连笔记本也带得走。另一条路线用两格的风雨衣同时避雨和挡风，另两格留给相机。过关后玩家拿到可以保存、分享的明信片。</p>
+  <img class="image shot" src="__PLAY_SHOT__" alt="玩家穿上防风外套过关并拍下旅行照片">
+  <h3>撤掉主推商品，关卡还玩得通吗</h3>
+  <p>运营说「撤掉连帽风雨衣」，预览给出剩下的一种基本装法，需要把防风外套穿在身上。再撤掉折叠伞时，程序发现商品池里已没有能避雨的装备，拦住发布并指出缺失目标。</p>
+  <img class="image shot short" src="__EDIT_SHOT__" alt="撤除风雨衣后运营预览中剩余的一种装法">
+  <p class="muted">录像还覆盖库存售罄、请求重试、配置回滚与跨站复制。复制时币种、时区及语言可按目标站点设定，复制活动使用独立库存。</p>
+  <div class="foot"><span>一衣两场队 · 方案报告</span><span>3 / 4</span></div>
+</section>
+<section class="page">
+  <p class="stamp">实现、复核与下一步</p>
+  <h2>一次参与对应一笔账</h2>
+  <h3>保留消费者的记录</h3>
+  <p>Node.js 处理 HTTP 请求，SQLite 持久化活动、版本、库存和参与账本。发奖事务内检查活动时间、次数和库存，写入收据并更新统计。客户端为每次请求生成唯一编号，遇到连接中断后用原编号查询同一笔结果。</p>
+  <div class="code">发奖事务与概率抽取见 src/lib/store.mjs __STORE_LINES__。</div>
+  <h3>限制模型可以改变的部分</h3>
+  <p>模型提取场景、容量、出行目标和候选装备。程序只接受目录中的商品标识，检查每个目标是否有人能满足，并用与消费者端相同的规则验证可行装法。运营预览还检查时间、次数、概率及已发库存。</p>
+  <h3>真实记录与使用范围</h3>
+  <table>
+    <thead><tr><th>范围</th><th>当前结果</th></tr></thead>
+    <tbody>
+      <tr><td>模型</td><td>提交的原始回复来自百炼 qwen-flash。录像用同一模型生成关卡、移除装备、修改及跨站复用。</td></tr>
+      <tr><td>客户端</td><td>完整试玩覆盖桌面与 375px 手机宽度。消费者端提供中文和英文，站点配置记录其他所需语言。</td></tr>
+      <tr><td>发奖与效果</td><td>虚构奖品由服务端按配置和库存发放。过关后保留明信片及分享入口。</td></tr>
+      <tr><td>部署</td><td>一条命令启动单机服务。持续营业可使用本地持久化，官方复跑使用独立内存账本。</td></tr>
+    </tbody>
+  </table>
+  <h3>怎么验证顾客是否记住商品</h3>
+  <p>建议用同一批虚构商品、同样的权益做对照。让一组看静态商品卡，另一组试玩后再看商品。比较能否说出风雨衣的两个用途，记录无奖励时主动点下一关的人数。当前提交只有程序和浏览器验证。</p>
+  <p class="muted">赛题接口与评分口径参考主办方 O4 题包 v1.3。成绩以主办方复跑为准。</p>
+  <div class="foot"><span>一衣两场队 · 方案报告</span><span>4 / 4</span></div>
+</section>
+</html>
