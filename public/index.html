@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f4eb">
+  <title>最后一格 · 行李解谜</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/packing.css">
+  <script type="module" src="/packing.js"></script>
+</head>
+<body class="packing-page">
+  <header class="pack-header">
+    <div class="pack-frame pack-nav">
+      <a class="pack-brand" href="/">
+        <span class="pack-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span data-copy="brand">最后一格</span>
+      </a>
+      <nav aria-label="活动导航">
+        <button class="nav-text" type="button" data-action="rules" data-copy="rules">活动规则</button>
+        <button class="lang-switch" type="button" data-action="language">EN</button>
+        <a class="pack-studio-link" href="/ops" data-copy="studio">运营台 ↗</a>
+      </nav>
+    </div>
+  </header>
+  <main class="pack-frame">
+    <section class="pack-hero" aria-labelledby="mission-title">
+      <img id="mission-picture" src="/assets/packing/river.png" width="2172" height="724" alt="" fetchpriority="high">
+      <div class="mission-copy">
+        <p id="mission-kicker" class="mission-kicker"><span class="mission-dot"></span><span data-copy="kicker">行李解谜</span></p>
+        <h1 id="mission-title" tabindex="-1">周末去江边</h1>
+        <p id="mission-lead">午后有雨，傍晚起风。用 4 格行李空间带上相机，完成任务后解锁旅行明信片。</p>
+      </div>
+    </section>
+    <p id="pack-activity" class="pack-activity" aria-live="polite"></p>
+    <div id="friend-message" class="friend-message" hidden></div>
+    <div id="pack-area" class="pack-area" aria-label="行李解谜">
+      <p class="load-state" data-copy="load">正在打开行李包…</p>
+    </div>
+  </main>
+  <footer class="pack-frame pack-footer">
+    <span data-copy="brand">最后一格</span>
+    <span data-copy="fictional">活动演示 · 商品和奖品均为虚构</span>
+  </footer>
+  <dialog id="info-dialog" class="dialog">
+    <div class="dialog-head"><h2 id="dialog-title"></h2><button class="icon-button" type="button" data-close aria-label="关闭">×</button></div>
+    <div id="dialog-content"></div>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
