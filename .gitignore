@@ -1,0 +1,12 @@
+.local/
+submission/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+node_modules/
+.env*
+__pycache__/
+
+# Local competition archives and Word reports
+/*.zip
+/*.docx
