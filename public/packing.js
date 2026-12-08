@@ -316,3 +316,247 @@ function showHistory() {
     "<p>" + h(format("noHistory")) + "</p>"));
 }
 
+function render(focus) {
+  document.documentElement.lang = state.lang === "zh" ? "zh-CN" : "en";
+  document.title = format("brand") + " · " + format("kicker");
+  for (const element of document.querySelectorAll("[data-copy]")) element.textContent = format(element.dataset.copy);
+  $("[data-action=language]").textContent = state.lang === "zh" ? "EN" : "中文";
+  $("#info-dialog [data-close]").setAttribute("aria-label", format("close"));
+  $(".pack-studio-link").href = "/ops" + (config()?.activity_id ? "?activity=" + encodeURIComponent(config().activity_id) : "");
+  const mission = level();
+  const title = local(scene().title);
+  $("#mission-title").textContent = title;
+  const photo = $("#mission-picture");
+  if (photo.getAttribute("src") !== scene().backdrop) photo.src = scene().backdrop;
+  const weather = mission?.scene === "river" && mission.goals.includes("rain") && mission.goals.includes("wind")
+    ? format("riverHint") : mission?.scene === "ridge" && mission.goals.includes("wind") ? format("ridgeHint") : "";
+  $("#mission-lead").textContent = mission ?
+    [weather, format("briefing", { slots: mission.slots, goals: mission.goals.map(goalName).join(separator()) })].filter(Boolean).join(" ") :
+    format("load");
+  const count = remaining();
+  $("#pack-activity").innerHTML = state.practice ? '<strong>' + h(format("practice")) + "</strong>" :
+    state.activity ? "<strong>" + h(format(stateOfCampaign())) + "</strong><span>" +
+      h([config()?.region, typeof count === "number" ? format("remain", { n: count }) : ""].filter(Boolean).join(" · ")) + "</span>" : "";
+  const friend = $("#friend-message");
+  friend.hidden = !friendPack() || state.won;
+  friend.innerHTML = friend.hidden ? "" : h(format("friendToast")) +
+    '<button type="button" class="text-button" data-action="friend">' + h(format("seeFriend")) + "</button>";
+  if (state.loading) {
+    area.innerHTML = '<p class="load-state">' + h(format("load")) + "</p>";
+  } else if (state.failed === "activity_not_found") {
+    area.innerHTML = '<div class="pack-panel"><p>' + h(format(activityWanted ? "missingActivity" : "noActivity")) +
+      '</p><a class="text-button" href="/ops">' + h(format("studio")) + "</a></div>";
+  } else if (state.failed) {
+    area.innerHTML = '<p class="load-state">' + h(format("loadError")) +
+      ' <button type="button" class="text-button" data-action="reload">' + h(format("retry")) + "</button></p>";
+  } else if (!mission) {
+    area.innerHTML = '<div class="pack-panel"><p>' + h(format("unrelated")) + '</p><a class="text-button" href="' +
+      demoLocation + '">' + h(format("demo")) + "</a></div>";
+  } else {
+    area.innerHTML = state.won ? arrival(mission) : board(mission);
+  }
+  if (focus) $(focus)?.focus();
+}
+
+async function refreshPlayer() {
+  const id = config()?.activity_id;
+  if (!id) return;
+  try {
+    state.player = await api("/api/player" + idQuery(id) + "&user_id=" + encodeURIComponent(state.user));
+  } catch {
+    state.player = null;
+  }
+}
+
+async function refresh() {
+  try {
+    const data = await api("/api/activity" + idQuery(activityWanted));
+    if (data.config.gameplay === "style_duo") {
+      location.replace(demoLocation);
+      return;
+    }
+    if (state.activity && JSON.stringify(data.config.packing) !== JSON.stringify(config().packing) && !state.practice) {
+      state.pack = emptyBag();
+      state.won = false;
+      state.checked = false;
+      state.photographed = false;
+    }
+    state.activity = data;
+    state.failed = false;
+    await refreshPlayer();
+  } catch (error) {
+    state.failed = error.error ?? "load_failed";
+    if (state.failed === "activity_not_found") {
+      state.activity = null;
+      state.player = null;
+    }
+  } finally {
+    state.loading = false;
+    render();
+  }
+}
+
+function move(id, target, focus) {
+  if (state.won || !level()?.items.includes(id)) return;
+  const packed = state.pack.packed;
+  if (target === "wear" && !gear[id].wearable) return;
+  if (target === "bag" && packed.includes(id)) return;
+  state.pack.packed = packed.filter(item => item !== id);
+  if (state.pack.worn === id) state.pack.worn = null;
+  if (target === "bag") state.pack.packed.push(id);
+  if (target === "wear") state.pack.worn = id;
+  state.checked = false;
+  render(focus);
+}
+
+function check() {
+  if (state.won || !level()) return;
+  state.won = assessPacking(level(), state.pack).ready;
+  state.checked = !state.won;
+  state.result = null;
+  state.issue = "";
+  render(state.won ? "#arrival-title" : "#pack-feedback");
+}
+
+function reset(practice = state.practice) {
+  if (state.busy) return;
+  state.practice = practice;
+  state.pack = emptyBag();
+  state.won = false;
+  state.checked = false;
+  state.photographed = false;
+  state.result = null;
+  state.issue = "";
+  history.replaceState(null, "", locationFor(practice));
+  render("#mission-title");
+}
+
+async function draw() {
+  if (!state.won || state.practice || state.busy) return;
+  const payload = pending() ?? {
+    activity_id: config().activity_id, user_id: state.user, request_id: browserId(), pack: state.pack
+  };
+  localStorage.setItem(pendingKey(), JSON.stringify(payload));
+  state.busy = true;
+  state.result = null;
+  state.issue = "";
+  render();
+  try {
+    state.result = await api("/api/draw", { body: payload });
+    localStorage.removeItem(pendingKey());
+    const [activity] = await Promise.allSettled([
+      api("/api/activity" + idQuery(config().activity_id)), refreshPlayer()
+    ]);
+    if (activity.status === "fulfilled" && activity.value.version === state.activity.version) state.activity = activity.value;
+    state.player ??= { history: [], remaining_chances: state.result.remaining_chances };
+  } catch (error) {
+    if (error.status && error.status < 500) {
+      localStorage.removeItem(pendingKey());
+      if (error.status === 429 && state.player) state.player.remaining_chances = 0;
+      if (error.error === "not_started") state.activity.status = "upcoming";
+      if (error.error === "ended") state.activity.status = "ended";
+      state.issue = error.message;
+    } else {
+      state.issue = format("lost");
+    }
+  } finally {
+    state.busy = false;
+    render(".prize-outcome");
+  }
+}
+
+async function savePostcard() {
+  try {
+    const image = new Image();
+    image.src = scene().postcard ?? scene().backdrop;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = 1080;
+    canvas.height = 720;
+    const ctx = canvas.getContext("2d");
+    const width = Math.min(image.naturalWidth, Math.round(image.naturalHeight * 1080 / 460));
+    const height = Math.min(image.naturalHeight, Math.round(width * 460 / 1080));
+    ctx.drawImage(image, (image.naturalWidth - width) / 2, (image.naturalHeight - height) / 2, width, height, 0, 0, 1080, 460);
+    ctx.fillStyle = "#f5efdc";
+    ctx.fillRect(0, 460, 1080, 260);
+    ctx.fillStyle = "#2b402e";
+    ctx.font = "bold 56px Microsoft YaHei, Georgia, serif";
+    ctx.fillText(local(scene().title), 42, 545, 990);
+    ctx.font = "26px Microsoft YaHei, sans-serif";
+    ctx.fillText(namesIn(state.pack), 43, 606, 990);
+    ctx.fillText(format("brand"), 43, 665);
+    const file = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+    if (!file) throw new Error("Canvas output unavailable");
+    download(format("brand") + "-" + local(scene().title) + ".png", file);
+  } catch {
+    toast(format("savedError"));
+  }
+}
+
+document.addEventListener("click", async event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const { action, gear: id, wear, about, remove } = button.dataset;
+  if (id) move(id, state.pack.worn === id || state.pack.packed.includes(id) ? "out" : "bag", '[data-gear="' + id + '"]');
+  if (wear) move(wear, state.pack.worn === wear ? "out" : "wear", '[data-wear="' + wear + '"]');
+  if (remove) move(remove, "out", '[data-gear="' + remove + '"]');
+  if (about) showProduct(about);
+  switch (action) {
+    case "language":
+      state.lang = state.lang === "zh" ? "en" : "zh";
+      localStorage.setItem("packing-language", state.lang);
+      render();
+      break;
+    case "check": check(); break;
+    case "reset":
+      state.pack = emptyBag(); state.checked = false; render('[data-action="reset"]'); break;
+    case "again": reset(); break;
+    case "rules": packRules(); break;
+    case "history": showHistory(); break;
+    case "friend": showDialog(format("seeFriend"), "<p>" + h(namesIn(friendPack() ?? emptyBag())) + "</p>"); break;
+    case "photo": state.photographed = true; render("#arrival-title"); break;
+    case "save": await savePostcard(); break;
+    case "share": share(); break;
+    case "draw": await draw(); break;
+    case "practice": reset(config().packing.scene === "river" ? "ridge" : "river"); break;
+    case "campaign": reset(null); break;
+    case "reload": await refresh(); break;
+    case "reload-player": await refreshPlayer(); render(); break;
+  }
+});
+
+area.addEventListener("dragstart", event => {
+  const id = event.target.dataset.gear ?? event.target.dataset.remove ?? event.target.dataset.wear;
+  if (id && level()?.items.includes(id)) {
+    event.dataTransfer.setData("text/plain", id);
+    event.dataTransfer.effectAllowed = "move";
+  }
+});
+area.addEventListener("dragover", event => {
+  const target = event.target.closest("[data-drop]");
+  if (!target) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "move";
+  target.classList.add("drop-active");
+});
+area.addEventListener("dragleave", event => {
+  const target = event.target.closest("[data-drop]");
+  if (target && !target.contains(event.relatedTarget)) target.classList.remove("drop-active");
+});
+area.addEventListener("drop", event => {
+  const target = event.target.closest("[data-drop]");
+  if (!target) return;
+  event.preventDefault();
+  target.classList.remove("drop-active");
+  move(event.dataTransfer.getData("text/plain"), target.dataset.drop);
+});
+
+if (Object.hasOwn(scenes, practiceWanted)) state.practice = practiceWanted;
+if (query.has("look")) {
+  location.replace(demoLocation);
+} else {
+  await refresh();
+  window.addEventListener("focus", () => {
+    if (!state.busy && !dialog.open) refresh();
+  });
+}

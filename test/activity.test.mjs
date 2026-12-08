@@ -147,3 +147,27 @@ test("future and expired windows reject participants", async t => {
   assert.equal((await request("/api/stats")).data.total_draws, 0);
 });
 
+test("the river accepts both routes, rejects overpacking and invalid item assignments", async t => {
+  const level = starterLevel("river");
+  const over = { packed: ["jacket", "umbrella", "camera"], worn: null };
+  assert.deepEqual(assessPacking(level, over), { valid: true, ready: false, filled: 5, missing: [], carried: over.packed });
+  assert(assessPacking(level, jacketRoute).ready && assessPacking(level, shellRoute).ready);
+  assert(solvePacking(level).solutions.length > 1);
+  assert(solvePacking(starterLevel("ridge")).solutions.length > 1);
+  const { request } = await harness(t);
+  for (const pack of [undefined, over, { packed: ["umbrella", "camera"], worn: "umbrella" },
+    { packed: ["shell", "shell"], worn: "shell" }, { packed: ["shell", "prototype"] }]) {
+    assert.equal((await request("/api/draw", { user_id: "trial", pack })).data.error, "packing_incomplete");
+  }
+  assert.equal((await request("/api/stats")).data.total_draws, 0);
+  assert.equal((await request("/api/draw", { user_id: "trial", pack: jacketRoute })).status, 200);
+  assert.equal((await request("/api/draw", { user_id: "other_trial", pack: shellRoute })).status, 200);
+});
+
+test("new packing activities use request goals and support daily rounds", async () => {
+  const result = await makeDraft("为美国站做一场最后一格行李解谜，江边，行李包 4 格，目标是拍照、避雨和挡风，每人每天 1 次抽奖，英语。", { model: false });
+  assert.equal(result.status, "generated");
+  assert.deepEqual(result.config.packing, starterLevel());
+  assert.equal(result.config.limits.reset_period, "daily");
+  assert.equal(result.config.limits.per_user_draws, 1);
+});
