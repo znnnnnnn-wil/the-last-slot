@@ -67,6 +67,61 @@ test("preview is inert, publishing preserves the ledger, and stale drafts are re
   assert.deepEqual(restored.history, before.history);
 });
 
+test("deleting one activity removes its ledger, invalidates its drafts, and allows an empty list", async t => {
+  const { request, store } = await harness(t);
+  const config = demoConfig();
+  const id = config.activity_id = "delete_fixture";
+  store.add(config, "待删的测试活动");
+  config.limits.per_user_draws = 2;
+  store.save(config, 1, "第二版");
+  const first = await request("/api/draw", { activity_id: id, user_id: "tester", request_id: "one", pack: shellRoute });
+  assert.equal(first.status, 200);
+  const draft = await request("/api/ops/preview", { activity_id: id, text: "把每人基础参与机会改成 3 次" });
+  assert.ok(draft.data.draft_id);
+
+  const remove = (activity_id, expected_version) => request("/api/ops/delete", { activity_id, expected_version });
+  assert.equal((await remove(id, 1)).status, 409);
+  assert.equal(store.stats(id).total_draws, 1);
+  const response = await remove(id, 2);
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.data.activities.map(item => [item.config.activity_id, item.current]), [[demoActivityId, true]]);
+  assert.equal((await request("/api/activity?activity_id=" + id)).status, 404);
+  assert.equal((await request("/api/ops/publish", { draft_id: draft.data.draft_id })).data.error, "draft_expired");
+  for (const table of ["versions", "draws", "inventory"]) {
+    assert.equal(store.db.prepare("SELECT COUNT(*) AS total FROM " + table + " WHERE activity_id = ?").get(id).total, 0);
+  }
+
+  assert.deepEqual((await remove(demoActivityId, 1)).data.activities, []);
+  assert.equal((await request("/api/activity")).status, 404);
+  assert.deepEqual((await request("/api/ops/activities")).data.activities, []);
+  const newActivity = await request("/api/ops/preview", { text: "为美国站新建最后一格行李解谜" });
+  assert.equal((await request("/api/ops/publish", { draft_id: newActivity.data.draft_id })).status, 200);
+  assert.equal((await request("/api/activity")).data.config.activity_id, newActivity.data.config.activity_id);
+});
+
+test("a deleted initial activity is not reseeded when the empty database reopens", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "last-slot-empty-"));
+  const path = join(dir, "activities.sqlite");
+  t.after(async () => {
+    await unlink(path);
+    await rmdir(dir);
+  });
+  const store = new ActivityStore(path);
+  try {
+    assert.equal(store.get().config.activity_id, demoActivityId);
+    store.remove(demoActivityId, 1);
+  } finally {
+    store.close();
+  }
+  const reopened = new ActivityStore(path);
+  try {
+    assert.deepEqual(reopened.list(), []);
+    assert.throws(() => reopened.get(), { code: "activity_not_found" });
+  } finally {
+    reopened.close();
+  }
+});
+
 test("concurrent stock is bounded and a depleted prize never falls through", async t => {
   const { request } = await harness(t);
   const config = minimalConfig(demoConfig());
