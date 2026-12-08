@@ -314,3 +314,197 @@ async function choose(id, discard = true) {
   render();
 }
 
+async function load(wanted = initial) {
+  try {
+    const [meta, { activities }] = await Promise.all([api("/api/meta"), ops("/api/ops/activities")]);
+    state.meta = meta;
+    state.activities = activities;
+    const id = activities.some(item => item.config.activity_id === wanted) ? wanted : defaultActivityId();
+    await choose(id);
+  } catch (error) {
+    const element = $("#ops-load");
+    element.hidden = false;
+    if (error.status === 401) {
+      element.innerHTML = '<form id="access-form"><label for="ops-token">输入运营访问令牌</label><div class="access-input">' +
+        '<input id="ops-token" type="password" autocomplete="off" required><button class="button primary">打开工作台</button></div></form>';
+      $("#access-form").addEventListener("submit", event => {
+        event.preventDefault();
+        state.token = $("#ops-token").value;
+        sessionStorage.setItem("style-ops-access", state.token);
+        load();
+      });
+    } else {
+      element.textContent = error.message || "运营台暂时无法载入，请刷新重试。";
+    }
+  }
+}
+
+function setBusy(busy, text = "生成预览") {
+  state.busy = busy;
+  $("#preview-button").disabled = busy;
+  $("#preview-button").textContent = text;
+  activityPicker.inert = busy;
+  $("#new-activity").disabled = busy;
+  for (const button of document.querySelectorAll(".version-restore")) button.disabled = busy;
+  const publish = $('[data-action="publish"]');
+  if (publish) publish.disabled = busy;
+}
+
+async function sendPreview(event) {
+  event.preventDefault();
+  if (state.busy) return;
+  state.draft = null;
+  state.error = "";
+  renderDraft();
+  setBusy(true, "正在生成并校验…");
+  try {
+    state.draft = await ops("/api/ops/preview", { body: { text: $("#prompt").value, activity_id: state.id } });
+  } catch (error) {
+    state.error = error.message;
+  } finally {
+    setBusy(false);
+    renderDraft();
+  }
+}
+
+async function runWrite(path, body, message) {
+  setBusy(true, "正在保存…");
+  try {
+    const result = await ops(path, { body });
+    state.draft = null;
+    await load(result.config.activity_id);
+    toast(message + " · v" + result.version);
+  } catch (error) {
+    toast(error.message);
+    if (error.error === "version_conflict" && state.id) await choose(state.id, false);
+  } finally {
+    setBusy(false);
+  }
+}
+
+function confirmDelete(id) {
+  const item = state.id === id ? state.current : state.activities.find(({ config }) => config.activity_id === id);
+  if (!item) return;
+  const { config, version } = item;
+  $("#ops-dialog-title").textContent = "删除活动？";
+  $("#ops-dialog-content").innerHTML = '<p id="ops-dialog-message"><strong>' + h(activityName(config)) + '</strong> · ' +
+    h(siteName(config.region)) + ' · v' + h(version) + '。确认后会删除该活动及其版本、参与和发奖记录。</p>' +
+    '<div class="inline-buttons"><button class="button subtle" type="button" data-close autofocus>取消</button>' +
+    '<button class="button danger" type="button" data-confirm-delete="' + h(id) + '" data-expected-version="' +
+    h(version) + '">确认删除</button></div>';
+  dialog.showModal();
+}
+
+async function applyActivityList(activities) {
+  state.activities = activities;
+  const selected = activities.find(({ config }) => config.activity_id === state.id);
+  if (state.id && !selected) await choose(defaultActivityId());
+  else if (selected && selected.version !== state.current.version) await choose(state.id, false);
+  else renderActivityPicker();
+}
+
+async function deleteActivity(id, version) {
+  dialog.close();
+  setBusy(true, "正在删除…");
+  try {
+    const { activities } = await ops("/api/ops/delete", { body: { activity_id: id, expected_version: version } });
+    await applyActivityList(activities);
+    toast("活动已删除");
+  } catch (error) {
+    toast(error.message);
+    if (error.status === 404 || error.status === 409) {
+      try {
+        const { activities } = await ops("/api/ops/activities");
+        await applyActivityList(activities);
+      } catch (refreshError) {
+        toast(refreshError.message);
+      }
+    }
+  } finally {
+    setBusy(false);
+    activityTrigger.focus();
+  }
+}
+
+activityPicker.addEventListener("click", async event => {
+  if (state.busy) return;
+  const selection = event.target.closest("[data-activity-choice]");
+  if (!selection) return;
+  const id = selection.dataset.activityChoice || undefined;
+  activityPicker.open = false;
+  if (id === state.id) {
+    activityTrigger.focus();
+    return;
+  }
+  setBusy(true, "正在读取…");
+  try {
+    await choose(id);
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    setBusy(false);
+    (id ? activityTrigger : $("#prompt")).focus();
+  }
+});
+
+activityPicker.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || !activityPicker.open) return;
+  activityPicker.open = false;
+  activityTrigger.focus();
+});
+
+$("#new-activity").addEventListener("click", async () => {
+  await choose(undefined);
+  $("#prompt").focus();
+});
+$("#prompt-form").addEventListener("submit", sendPreview);
+$("#gear-library-button").addEventListener("click", showGearLibrary);
+
+document.addEventListener("click", async event => {
+  if (!activityPicker.contains(event.target) && !dialog.contains(event.target)) activityPicker.open = false;
+  const button = event.target.closest("button");
+  if (!button || state.busy) return;
+  if (button.dataset.deleteActivity) {
+    confirmDelete(button.dataset.deleteActivity);
+    return;
+  }
+  if (button.dataset.confirmDelete) {
+    await deleteActivity(button.dataset.confirmDelete, Number(button.dataset.expectedVersion));
+    return;
+  }
+  if (button.dataset.example !== undefined) {
+    $("#prompt").value = examples[state.id ? "existing" : "new"][Number(button.dataset.example)][1];
+    $("#prompt").focus();
+  }
+  if (button.dataset.rollback) {
+    const version = Number(button.dataset.rollback);
+    $("#ops-dialog-title").textContent = "恢复到 v" + version + "？";
+    $("#ops-dialog-content").innerHTML = '<p id="ops-dialog-message">确认后，v' + version +
+      ' 的配置将作为新版本生效，已有参与、中奖和发放记录会保留。</p>' +
+      '<div class="inline-buttons"><button class="button subtle" type="button" data-close autofocus>取消</button>' +
+      '<button class="button primary" type="button" data-confirm-rollback="' + version +
+      '" data-activity-id="' + h(button.dataset.activityId) + '" data-expected-version="' +
+      Number(button.dataset.expectedVersion) + '">确认恢复</button></div>';
+    if (!dialog.open) dialog.showModal();
+  }
+  if (button.dataset.confirmRollback) {
+    dialog.close();
+    await runWrite("/api/ops/rollback", {
+      activity_id: button.dataset.activityId, version: Number(button.dataset.confirmRollback),
+      expected_version: Number(button.dataset.expectedVersion)
+    }, "已恢复配置");
+  }
+  switch (button.dataset.action) {
+    case "discard":
+      state.draft = null; renderDraft(); break;
+    case "publish":
+      if (state.draft?.draft_id) await runWrite("/api/ops/publish", { draft_id: state.draft.draft_id }, "已发布");
+      break;
+  }
+});
+
+window.addEventListener("focus", () => {
+  if (state.id && !state.draft && !state.busy && !activityPicker.open) choose(state.id, false).catch(() => {});
+});
+
+await load();

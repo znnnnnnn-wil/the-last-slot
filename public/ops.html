@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f4eb">
+  <title>最后一格 · 运营台</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/ops.js"></script>
+</head>
+<body class="ops-body packing-studio">
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <a class="brand" href="/ops"><span class="brand-mark" aria-hidden="true">⊞</span><span>最后一格 <small>运营台</small></span></a>
+      <nav class="nav-links" aria-label="运营导航"><a class="nav-ops" id="play-link" href="/">打开消费者页面 <span aria-hidden="true">↗</span></a></nav>
+    </div>
+  </header>
+  <main class="frame ops-main">
+    <div class="ops-heading">
+      <div><p class="kicker"><span class="kicker-dot"></span> 活动工作台</p><h1>把一句话变成活动。</h1></div>
+      <button class="button subtle" id="new-activity" type="button"><span aria-hidden="true">＋</span> 新建活动</button>
+    </div>
+    <p class="load-state" id="ops-load">正在读取活动配置…</p>
+    <section id="ops-content" hidden>
+      <div class="ops-selector">
+        <span id="activity-picker-label">当前编辑</span>
+        <details class="activity-picker" id="activity-picker">
+          <summary id="activity-trigger" aria-labelledby="activity-picker-label activity-trigger-content">
+            <span id="activity-trigger-content"></span>
+          </summary>
+          <ul class="activity-options" id="activity-options" aria-label="活动列表"></ul>
+        </details>
+      </div>
+      <div class="stat-grid" id="stats-summary"></div>
+      <div class="ops-grid">
+        <section class="panel ops-form">
+          <div class="card-top"><h2>一句话配置</h2><span id="version-badge" class="badge"></span></div>
+          <p id="composer-hint" class="muted">写下要改的内容，先检查字段差异，再确认发布。</p>
+          <form id="prompt-form">
+            <div class="prompt-label">
+              <label for="prompt">活动需求</label>
+              <button class="chip" id="gear-library-button" type="button" aria-haspopup="dialog" aria-controls="gear-dialog">查看装备库</button>
+            </div>
+            <textarea id="prompt" rows="5" maxlength="1200" required placeholder="例如：把每人基础参与机会从 1 次改成 2 次。"></textarea>
+            <div id="prompt-examples" class="chip-row"></div>
+            <div class="form-footer">
+              <span class="muted">确认后才会生效</span>
+              <button class="button primary" id="preview-button" type="submit">生成预览 <span aria-hidden="true">↗</span></button>
+            </div>
+          </form>
+          <div id="draft" role="region" aria-label="配置预览" aria-live="polite"></div>
+        </section>
+        <aside>
+          <section class="panel ops-side" id="current-config"></section>
+          <section class="panel ops-side" id="version-list"></section>
+        </aside>
+      </div>
+    </section>
+  </main>
+  <dialog id="ops-dialog" class="dialog" aria-labelledby="ops-dialog-title" aria-describedby="ops-dialog-message">
+    <div class="dialog-head"><h2 id="ops-dialog-title"></h2><button class="icon-button" type="button" data-close aria-label="关闭">×</button></div>
+    <div id="ops-dialog-content"></div>
+  </dialog>
+  <dialog id="gear-dialog" class="dialog" aria-labelledby="gear-dialog-title">
+    <div class="dialog-head"><h2 id="gear-dialog-title">装备库</h2><button class="icon-button" type="button" data-close aria-label="关闭装备库">×</button></div>
+    <p class="gear-library-hint muted">可以在活动需求中直接写装备名称。</p>
+    <ul class="gear-library" id="gear-library"></ul>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
